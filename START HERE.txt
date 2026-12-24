@@ -1,0 +1,29 @@
+﻿DRE'S LAUNCHER: START HERE
+==========================
+1. Unzip this folder somewhere it can stay, like D:\Games\Dres Launcher (not inside Downloads).
+2. Double-click Launcher.cmd.
+   If Windows says it protected your PC, click "More info", then "Run anyway". The launcher is plain
+   PowerShell you can read in Notepad (Launcher.ps1 and the lib folder).
+3. On first start it asks where your game is: pick game_scarlett_master.exe in your game dump's folder.
+4. Click "Add build from GitHub", type skuza-oss/vodka and click Look up.
+   Coming from AmericasLauncher? Leave "Use my AmericasLauncher VODKA saves, settings and shader cache"
+   ticked: your progress, F10 settings and shader cache carry straight over, nothing is copied, and
+   AmericasLauncher keeps working too. Play one launcher at a time. Mods (like FasterMP) are not shared:
+   add them again in the build's Mods tab.
+   The launcher downloads VODKA, checks it and scans it with Microsoft Defender before installing.
+5. Saves from somewhere else? Select the build, open the Saves tab, click "Import saves from a folder..."
+   and pick that build's folder. It shows the mission and story % it found and copies them (your old
+   folder is only read). Then select the imported saves and click "Load into this build".
+6. Set your name under "Playing as" in the Arcade so your scores show up as you on the shared board.
+7. Playing on Dre's server: add FasterMP to your build (Mods tab, from GitHub: traidy2222/FasterMP),
+   then click "Join server" and paste the invite code Dre sends you. It starts the game and joins.
+
+Updates: when Dre publishes a new version, an "Update launcher" button appears at the bottom left.
+Click it: the update is checked and installed, and your builds, saves and scores stay as they are.
+
+Desktop shortcut: right-click Launcher.cmd, Send to, Desktop (create shortcut).
+
+Not included: the game itself, and the Qwen4 AI (about 30 GB, NVIDIA cards only). To get the AI, run
+ai\Download-AI.ps1 with PowerShell. Everything else is in README.txt.
+
+Needs Windows 10 or 11 with the Microsoft Edge WebView2 Runtime (already on Windows 11).
