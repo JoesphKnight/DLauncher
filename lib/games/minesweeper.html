@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<!-- Dre's Launcher arcade: Minesweeper. Left click opens, right click flags, clicking a number whose flags are all
+     placed opens its neighbours. The first click is never a mine. Best times are kept per difficulty. -->
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<link rel="stylesheet" href="games.css"><title>Minesweeper</title></head>
+<body><div class="wrap">
+  <div class="bar">
+    <button data-lv="easy" class="on">Easy</button><button data-lv="medium">Medium</button><button data-lv="hard">Hard</button>
+    <span class="grow"></span>
+    <span class="stat"><small>Mines</small><b id="mines">0</b></span>
+    <span class="stat"><small>Time</small><b id="time">0</b></span>
+    <span class="stat"><small>Best</small><b id="best">–</b></span>
+    <button id="new" class="primary">New game</button>
+  </div>
+  <div class="stage" id="stage"><canvas id="c"></canvas>
+    <div class="overlay hidden" id="ov"><div class="box"><h2 id="ovT"></h2><p id="ovP"></p><button class="primary" id="ovB">Play again</button></div></div>
+  </div>
+  <div class="keys">Left click: open &nbsp;·&nbsp; Right click: flag &nbsp;·&nbsp; Click a number with all its flags placed: open around it &nbsp;·&nbsp; <kbd>N</kbd> new game</div>
+</div>
+<script>
+const report = (m) => { try { window.chrome && window.chrome.webview && window.chrome.webview.postMessage(m); } catch (e) { } };   // to the launcher's high scores
+const LV = { easy: { w: 9, h: 9, m: 10 }, medium: { w: 16, h: 16, m: 40 }, hard: { w: 30, h: 16, m: 99 } };
+const NUM = ['', '#7FB6E0', '#86B86F', '#E08A72', '#B49AE6', '#D8B878', '#6FC7C0', '#E3E9E1', '#93A197'];
+const c = document.getElementById('c'), x = c.getContext('2d'), stage = document.getElementById('stage');
+let lv = localStorage.getItem('mines.level') || 'easy', g, size = 30, timer = null;
+
+function newGame() {
+  const { w, h, m } = LV[lv];
+  g = { w, h, m, mine: new Uint8Array(w * h), open: new Uint8Array(w * h), flag: new Uint8Array(w * h), n: new Uint8Array(w * h),
+        started: false, over: false, won: false, t0: 0, secs: 0, opened: 0, boom: -1 };
+  clearInterval(timer); timer = null;
+  document.querySelectorAll('[data-lv]').forEach(b => b.classList.toggle('on', b.dataset.lv === lv));
+  document.getElementById('ov').classList.add('hidden');
+  hud(); fit();
+  report({ type: 'variant', game: 'minesweeper', variant: lv });
+}
+const nb = (i) => { const r = [], cx = i % g.w, cy = (i / g.w) | 0;
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    if (!dx && !dy) continue; const X = cx + dx, Y = cy + dy;
+    if (X >= 0 && Y >= 0 && X < g.w && Y < g.h) r.push(Y * g.w + X); }
+  return r; };
+function lay(safe) {   // mines go anywhere but the first click and its neighbours
+  const keep = new Set([safe, ...nb(safe)]); let left = g.m;
+  while (left > 0) { const i = (Math.random() * g.w * g.h) | 0; if (!g.mine[i] && !keep.has(i)) { g.mine[i] = 1; left--; } }
+  for (let i = 0; i < g.w * g.h; i++) g.n[i] = nb(i).reduce((s, j) => s + g.mine[j], 0);
+  g.started = true; g.t0 = performance.now();
+  timer = setInterval(() => { g.secs = Math.min(999, Math.floor((performance.now() - g.t0) / 1000)); hud(); }, 250);
+}
+function open(i) {
+  if (g.open[i] || g.flag[i]) return;
+  if (g.mine[i]) { g.boom = i; return lose(); }
+  const st = [i];
+  while (st.length) { const k = st.pop(); if (g.open[k] || g.flag[k]) continue;
+    g.open[k] = 1; g.opened++; if (g.n[k] === 0) for (const j of nb(k)) if (!g.open[j]) st.push(j); }
+  if (g.opened === g.w * g.h - g.m) win();
+}
+function chord(i) {
+  const around = nb(i); if (around.filter(j => g.flag[j]).length !== g.n[i]) return;
+  for (const j of around) { open(j); if (g.over) return; }
+}
+function stop() { clearInterval(timer); timer = null; g.over = true; g.secs = Math.min(999, (performance.now() - g.t0) / 1000); }
+function lose() { stop(); for (let i = 0; i < g.w * g.h; i++) if (g.mine[i]) g.open[i] = 1; show('Boom', `You lasted ${g.secs.toFixed(1)} s.`); }
+function win() {
+  stop(); g.won = true; for (let i = 0; i < g.w * g.h; i++) if (g.mine[i]) g.flag[i] = 1;
+  const key = 'mines.best.' + lv, best = parseFloat(localStorage.getItem(key)), t = g.secs;
+  const record = !(best <= t); if (record) localStorage.setItem(key, t.toFixed(1));
+  report({ type: 'score', game: 'minesweeper', variant: lv, score: Math.round(t * 10) / 10 });
+  show('Cleared!', `${t.toFixed(1)} s on ${lv}.` + (record ? ' A new best time.' : ` Best: ${best.toFixed(1)} s.`));
+}
+function show(t, p) { hud(); draw(); document.getElementById('ovT').textContent = t; document.getElementById('ovP').textContent = p;
+  setTimeout(() => document.getElementById('ov').classList.remove('hidden'), 450); }
+function hud() {
+  document.getElementById('mines').textContent = g.m - g.flag.reduce((s, v) => s + v, 0);
+  document.getElementById('time').textContent = Math.floor(g.secs);
+  const b = parseFloat(localStorage.getItem('mines.best.' + lv)); document.getElementById('best').textContent = isNaN(b) ? '–' : b.toFixed(1) + ' s';
+}
+function fit() {
+  const W = stage.clientWidth, H = stage.clientHeight;
+  size = Math.max(14, Math.min(44, Math.floor(Math.min(W / g.w, H / g.h))));
+  const dpr = window.devicePixelRatio || 1;
+  c.style.width = g.w * size + 'px'; c.style.height = g.h * size + 'px';
+  c.width = g.w * size * dpr; c.height = g.h * size * dpr; x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  draw();
+}
+function rr(X, Y, w, h, r) { x.beginPath(); x.roundRect(X, Y, w, h, r); x.fill(); }
+function draw() {
+  x.clearRect(0, 0, g.w * size, g.h * size);
+  const pad = Math.max(1, size * 0.06), r = size * 0.18;
+  for (let i = 0; i < g.w * g.h; i++) {
+    const X = (i % g.w) * size + pad, Y = ((i / g.w) | 0) * size + pad, s = size - pad * 2;
+    if (g.open[i]) {
+      x.fillStyle = i === g.boom ? '#7A3328' : '#0F1613'; rr(X, Y, s, s, r);
+      if (g.mine[i]) { x.fillStyle = i === g.boom ? '#FFD9CF' : '#D06A5A'; x.beginPath(); x.arc(X + s / 2, Y + s / 2, s * 0.24, 0, 7); x.fill(); }
+      else if (g.n[i]) { x.fillStyle = NUM[g.n[i]]; x.font = `600 ${Math.round(size * 0.52)}px "Segoe UI", sans-serif`;
+        x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(g.n[i], X + s / 2, Y + s / 2 + 1); }
+    } else {
+      x.fillStyle = hover === i && !g.over ? '#2E3D33' : '#243029'; rr(X, Y, s, s, r);
+      if (g.flag[i]) { const fx = X + s * 0.36, fy = Y + s * 0.22;
+        x.fillStyle = g.over && !g.mine[i] ? '#93A197' : '#D8B878';
+        x.beginPath(); x.moveTo(fx, fy); x.lineTo(fx + s * 0.38, fy + s * 0.17); x.lineTo(fx, fy + s * 0.34); x.fill();
+        x.fillRect(fx - s * 0.03, fy, s * 0.06, s * 0.56); }
+    }
+  }
+}
+let hover = -1;
+const cell = (e) => { const b = c.getBoundingClientRect(), X = Math.floor((e.clientX - b.left) / size), Y = Math.floor((e.clientY - b.top) / size);
+  return X >= 0 && Y >= 0 && X < g.w && Y < g.h ? Y * g.w + X : -1; };
+c.addEventListener('mousemove', e => { const i = cell(e); if (i !== hover) { hover = i; draw(); } });
+c.addEventListener('mouseleave', () => { hover = -1; draw(); });
+c.addEventListener('contextmenu', e => e.preventDefault());
+c.addEventListener('mousedown', e => {
+  const i = cell(e); if (i < 0 || g.over) return;
+  if (e.button === 2) { if (!g.open[i]) { g.flag[i] ^= 1; hud(); } }
+  else if (e.button === 0) { if (!g.started) lay(i); if (g.open[i] && g.n[i]) chord(i); else open(i); hud(); }
+  draw();
+});
+document.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { lv = b.dataset.lv; localStorage.setItem('mines.level', lv); newGame(); });
+document.getElementById('new').onclick = newGame; document.getElementById('ovB').onclick = newGame;
+addEventListener('keydown', e => { if (e.key === 'n' || e.key === 'N') newGame(); });
+addEventListener('resize', fit);
+window.pauseGame = () => {};   // nothing runs while you look away, the clock aside (it is a race against it)
+newGame();
+</script></body></html>

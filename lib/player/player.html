@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<!-- Dre's Launcher: shows one YouTube video with YouTube's own embedded player. Loaded as player.html?v=<video id>. -->
+<html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src https://www.youtube-nocookie.com; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{border:0;width:100%;height:100%;display:block}</style>
+</head><body>
+<script>
+  var id = new URLSearchParams(location.search).get('v') || '';
+  if (/^[A-Za-z0-9_-]{11}$/.test(id)) {
+    var f = document.createElement('iframe');
+    f.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0&playsinline=1&enablejsapi=1&origin=' + encodeURIComponent(location.origin);
+    f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+    f.allowFullscreen = true;
+    f.referrerPolicy = 'strict-origin-when-cross-origin';
+    document.body.appendChild(f);
+  }
+  // Called by the launcher when you leave Home or start a game.
+  function pauseVideo() {
+    var f = document.querySelector('iframe');
+    if (f) f.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }), 'https://www.youtube-nocookie.com');
+  }
+</script>
+</body></html>

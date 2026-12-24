@@ -1,0 +1,28 @@
+/* Dre's Launcher arcade: shared look for the three games (matches the launcher's dark green theme). */
+:root { --bg: #0D1210; --card: #141C17; --line: #1C2620; --raised: #1D2722; --hover: #26332B;
+        --text: #E3E9E1; --muted: #93A197; --dim: #64736A; --accent: #6E9F5E; --accent2: #86B86F; --warn: #D8B878; --bad: #D06A5A; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--card); color: var(--text); overflow: hidden;
+             font: 13px "Segoe UI Variable Text", "Segoe UI", sans-serif; user-select: none; -webkit-user-select: none; }
+.wrap { height: 100%; display: flex; flex-direction: column; padding: 10px 14px 12px; }
+.bar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+.bar .grow { flex: 1; }
+.stat { background: var(--raised); border-radius: 8px; padding: 5px 11px; font-variant-numeric: tabular-nums; }
+.stat b { font-weight: 600; margin-left: 4px; }
+.stat small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+button, select { font: inherit; color: var(--text); background: var(--raised); border: 1px solid #2A3830; border-radius: 8px;
+                 padding: 5px 12px; cursor: pointer; outline: none; }
+button:hover, select:hover { background: var(--hover); }
+button.on { background: #2A3C2C; border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button.primary:hover { background: var(--accent2); }
+.stage { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; }
+canvas { display: block; border-radius: 10px; }
+.overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.overlay .box { pointer-events: auto; background: rgba(13,18,16,.88); border: 1px solid rgba(255,255,255,.12); border-radius: 14px;
+                padding: 18px 26px; text-align: center; min-width: 240px; backdrop-filter: blur(6px); }
+.overlay h2 { margin: 0 0 6px; font: 300 26px "Segoe UI Variable Display", "Segoe UI Light", sans-serif; }
+.overlay p { margin: 0 0 12px; color: var(--muted); line-height: 1.5; }
+.hidden { display: none !important; }
+.keys { color: var(--dim); font-size: 11px; }
+kbd { background: var(--raised); border: 1px solid #2A3830; border-radius: 4px; padding: 0 5px; font: 11px Consolas, monospace; color: var(--muted); }

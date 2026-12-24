@@ -1,0 +1,16 @@
+# Personal data and files the launcher makes on each PC; never part of the source.
+/builds.json
+/launcher-state.json
+/scores.json
+/videos-cache.json
+/race-cache.json
+/saves/
+/logs/
+/backups/
+/crash-reports/
+/webview-data/
+/ai/chats/
+/ai/llama/
+/ai/models/
+/ai/downloads/
+/ai/*.log

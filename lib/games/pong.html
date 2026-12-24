@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<!-- Dre's Launcher arcade: Pong against the computer. Move with the mouse, W/S or the arrow keys; first to 7 wins.
+     The ball speeds up with every hit, and where it meets your paddle sets its angle. Wins are counted per difficulty. -->
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<link rel="stylesheet" href="games.css"><title>Pong</title></head>
+<body><div class="wrap">
+  <div class="bar">
+    <button data-ai="easy">Easy</button><button data-ai="normal" class="on">Normal</button><button data-ai="hard">Hard</button>
+    <span class="grow"></span>
+    <span class="stat"><small>You</small><b id="you">0</b></span>
+    <span class="stat"><small>CPU</small><b id="cpu">0</b></span>
+    <span class="stat"><small>Wins</small><b id="wins">0</b></span>
+  </div>
+  <div class="stage" id="stage"><canvas id="c"></canvas>
+    <div class="overlay" id="ov"><div class="box"><h2 id="ovT">Pong</h2><p id="ovP">First to 7. You're on the left.</p><button class="primary" id="ovB">Start</button></div></div>
+  </div>
+  <div class="keys">Mouse, <kbd>W</kbd><kbd>S</kbd> or <kbd>↑</kbd><kbd>↓</kbd> move &nbsp;·&nbsp; <kbd>Space</kbd> pause / start</div>
+</div>
+<script>
+const report = (m) => { try { window.chrome && window.chrome.webview && window.chrome.webview.postMessage(m); } catch (e) { } };   // to the launcher's high scores
+const W = 800, H = 480, PH = 84, PW = 12, BALL = 11, WIN = 7;
+const AI = { easy: { speed: 4.2, react: 0.55, miss: 46 }, normal: { speed: 6.0, react: 0.8, miss: 26 }, hard: { speed: 8.4, react: 0.97, miss: 10 } };
+const c = document.getElementById('c'), x = c.getContext('2d'), stage = document.getElementById('stage');
+let ai = localStorage.getItem('pong.ai') || 'normal', st = 'ready', g, raf = 0, last = 0, keys = {}, mouseY = null, scale = 1;
+
+function reset() { report({ type: 'variant', game: 'pong', variant: ai }); g = { p: H / 2, q: H / 2, you: 0, cpu: 0, ball: null, serve: 1, wait: 0, aim: H / 2, trail: [] }; serve(); hud(); }
+function serve() {
+  const dir = g.serve; g.serve = -g.serve;
+  const a = (Math.random() * 0.6 - 0.3);
+  g.ball = { x: W / 2, y: H / 2 + (Math.random() * 120 - 60), vx: dir * 5.2 * Math.cos(a), vy: 5.2 * Math.sin(a), sp: 5.2 };
+  g.wait = 45; g.trail = []; g.aim = H / 2 + (Math.random() * 2 - 1) * AI[ai].miss;
+}
+function start() { if (st === 'ready' || st === 'over') reset(); st = 'play'; ov(false); last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); }
+function pause() { if (st !== 'play') return; st = 'pause'; ov(true, 'Paused', `${g.you} – ${g.cpu}`, 'Resume'); }
+function ov(on, t, p, b) { document.getElementById('ov').classList.toggle('hidden', !on);
+  if (on) { document.getElementById('ovT').textContent = t; document.getElementById('ovP').textContent = p; document.getElementById('ovB').textContent = b; } }
+function loop(now) {
+  if (st !== 'play') return;
+  let dt = Math.min(3, (now - last) / (1000 / 60)); last = now;
+  while (dt > 0 && st === 'play') { const k = Math.min(1, dt); step(k); dt -= k; }
+  draw(); raf = requestAnimationFrame(loop);
+}
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function step(k) {
+  // You: the mouse wins if it moved; keys otherwise.
+  if (mouseY !== null) g.p += clamp(mouseY - g.p, -14 * k, 14 * k);
+  const up = keys.w || keys.W || keys.ArrowUp, dn = keys.s || keys.S || keys.ArrowDown;
+  if (up || dn) { mouseY = null; g.p += (dn ? 9 : -9) * k; }
+  g.p = clamp(g.p, PH / 2, H - PH / 2);
+  // The computer follows where the ball is heading, a little off on purpose.
+  const b = g.ball, A = AI[ai];
+  const target = b.vx > 0 ? g.aim + (b.y - H / 2) * A.react : H / 2;
+  g.q += clamp(target - g.q, -A.speed * k, A.speed * k); g.q = clamp(g.q, PH / 2, H - PH / 2);
+  if (g.wait > 0) { g.wait -= k; return; }
+  b.x += b.vx * k; b.y += b.vy * k;
+  g.trail.push([b.x, b.y]); if (g.trail.length > 10) g.trail.shift();
+  if (b.y < BALL / 2) { b.y = BALL / 2; b.vy = Math.abs(b.vy); }
+  if (b.y > H - BALL / 2) { b.y = H - BALL / 2; b.vy = -Math.abs(b.vy); }
+  const hit = (py, side) => {
+    const off = clamp((b.y - py) / (PH / 2), -1, 1), ang = off * 1.05;
+    b.sp = Math.min(15, b.sp * 1.06 + 0.15);
+    b.vx = side * b.sp * Math.cos(ang); b.vy = b.sp * Math.sin(ang);
+    if (side < 0) g.aim = b.y + (Math.random() * 2 - 1) * AI[ai].miss * 2.2 - (b.y - H / 2) * AI[ai].react;
+  };
+  if (b.vx < 0 && b.x - BALL / 2 <= 24 + PW && b.x > 18 && Math.abs(b.y - g.p) <= PH / 2 + BALL / 2) { b.x = 24 + PW + BALL / 2; hit(g.p, 1); g.aim = H / 2 + (Math.random() * 2 - 1) * AI[ai].miss; }
+  if (b.vx > 0 && b.x + BALL / 2 >= W - 24 - PW && b.x < W - 18 && Math.abs(b.y - g.q) <= PH / 2 + BALL / 2) { b.x = W - 24 - PW - BALL / 2; hit(g.q, -1); }
+  if (b.x < -20) { g.cpu++; point(); } else if (b.x > W + 20) { g.you++; point(); }
+}
+function point() {
+  hud();
+  if (g.you >= WIN || g.cpu >= WIN) {
+    st = 'over'; const won = g.you > g.cpu, key = 'pong.wins.' + ai;
+    if (won) { localStorage.setItem(key, (+localStorage.getItem(key) || 0) + 1); report({ type: 'score', game: 'pong', variant: ai, score: g.you - g.cpu, detail: g.you + '–' + g.cpu }); }
+    hud();
+    ov(true, won ? 'You win!' : 'The computer wins', `${g.you} – ${g.cpu} on ${ai}`, 'Play again'); return;
+  }
+  serve();
+}
+function hud() { document.getElementById('you').textContent = g.you; document.getElementById('cpu').textContent = g.cpu;
+  document.getElementById('wins').textContent = +localStorage.getItem('pong.wins.' + ai) || 0;
+  document.querySelectorAll('[data-ai]').forEach(b => b.classList.toggle('on', b.dataset.ai === ai)); }
+function fit() { scale = Math.max(0.3, Math.min(stage.clientWidth / W, stage.clientHeight / H)); const dpr = window.devicePixelRatio || 1;
+  c.style.width = W * scale + 'px'; c.style.height = H * scale + 'px'; c.width = W * scale * dpr; c.height = H * scale * dpr;
+  x.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0); draw(); }
+function draw() {
+  x.fillStyle = '#0F1613'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#1D2722'; for (let y = 10; y < H; y += 28) x.fillRect(W / 2 - 2, y, 4, 14);
+  x.fillStyle = '#26332B'; x.font = '300 96px "Segoe UI Variable Display", "Segoe UI Light", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'top';
+  x.fillText(g.you, W / 2 - 90, 24); x.fillText(g.cpu, W / 2 + 90, 24);
+  const pad = (px, py, col) => { x.fillStyle = col; x.beginPath(); x.roundRect(px, py - PH / 2, PW, PH, 6); x.fill(); };
+  pad(24, g.p, '#86B86F'); pad(W - 24 - PW, g.q, '#93A197');
+  g.trail.forEach(([tx, ty], i) => { x.fillStyle = `rgba(216,184,120,${(i + 1) / g.trail.length * 0.25})`; x.beginPath(); x.arc(tx, ty, BALL / 2 * (0.5 + i / 20), 0, 7); x.fill(); });
+  const b = g.ball; x.fillStyle = g.wait > 0 && Math.floor(g.wait / 8) % 2 ? '#64736A' : '#D8B878'; x.beginPath(); x.arc(b.x, b.y, BALL / 2, 0, 7); x.fill();
+}
+addEventListener('keydown', e => { if (e.key === ' ') { e.preventDefault(); st === 'play' ? pause() : start(); return; }
+  if (['ArrowUp', 'ArrowDown'].includes(e.key)) e.preventDefault(); keys[e.key] = true; if (st === 'ready' && /^(w|s|W|S|ArrowUp|ArrowDown)$/.test(e.key)) start(); });
+addEventListener('keyup', e => { keys[e.key] = false; });
+c.addEventListener('mousemove', e => { const r = c.getBoundingClientRect(); mouseY = (e.clientY - r.top) / scale; });
+document.querySelectorAll('[data-ai]').forEach(b => b.onclick = () => { ai = b.dataset.ai; localStorage.setItem('pong.ai', ai); st = 'ready'; reset(); draw(); ov(true, 'Pong', `Difficulty: ${ai}. First to 7.`, 'Start'); b.blur(); });
+document.getElementById('ovB').onclick = (e) => { e.target.blur(); start(); };
+addEventListener('resize', fit);
+addEventListener('blur', () => { keys = {}; pause(); });
+window.pauseGame = pause;
+reset(); fit();
+</script></body></html>
